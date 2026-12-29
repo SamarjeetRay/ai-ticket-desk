@@ -2,11 +2,14 @@ import { inngest } from "../client.js";
 import Ticket from "../../models/ticket.js";
 import User from "../../models/user.js";
 import { NonRetriableError } from "inngest";
-import { sendMail } from "../../utils/mailer.js";
 import analyzeTicket from "../../utils/ai.js";
 
 export const onTicketCreated = inngest.createFunction(
-  { id: "on-ticket-created", retries: 2 },
+  {
+    id: "on-ticket-created",
+    retries: 2,
+    concurrency: { limit: 1 },
+  },
   { event: "ticket/created" },
   async ({ event, step }) => {
     try {
@@ -15,7 +18,7 @@ export const onTicketCreated = inngest.createFunction(
       //fetch ticket from DB
       const ticket = await step.run("fetch-ticket", async () => {
         const ticketObject = await Ticket.findById(ticketId);
-        if (!ticket) {
+        if (!ticketObject) {
           throw new NonRetriableError("Ticket not found");
         }
         return ticketObject;
@@ -25,34 +28,45 @@ export const onTicketCreated = inngest.createFunction(
         await Ticket.findByIdAndUpdate(ticket._id, { status: "TODO" });
       });
 
-      const aiResponse = await analyzeTicket(ticket);
+      const aiResponse = await step.run("gemini-triage", async () => {
+        return await analyzeTicket(ticket);
+      });
 
       const relatedskills = await step.run("ai-processing", async () => {
         let skills = [];
         if (aiResponse) {
+          const normalizedSkills = Array.isArray(aiResponse.relatedSkills)
+            ? aiResponse.relatedSkills.filter(Boolean)
+            : [];
           await Ticket.findByIdAndUpdate(ticket._id, {
             priority: !["low", "medium", "high"].includes(aiResponse.priority)
               ? "medium"
               : aiResponse.priority,
             helpfulNotes: aiResponse.helpfulNotes,
             status: "IN_PROGRESS",
-            relatedSkills: aiResponse.relatedSkills,
+            relatedSkills: normalizedSkills,
           });
-          skills = aiResponse.relatedSkills;
+          skills = normalizedSkills;
         }
         return skills;
       });
 
-      const moderator = await step.run("assign-moderator", async () => {
-        let user = await User.findOne({
-          role: "moderator",
-          skills: {
-            $elemMatch: {
-              $regex: relatedskills.join("|"),
-              $options: "i",
+      await step.run("assign-moderator", async () => {
+        let user = null;
+        if (relatedskills.length > 0) {
+          const escapedSkills = relatedskills.map((skill) =>
+            skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+          );
+          user = await User.findOne({
+            role: "moderator",
+            skills: {
+              $elemMatch: {
+                $regex: escapedSkills.join("|"),
+                $options: "i",
+              },
             },
-          },
-        });
+          });
+        }
         if (!user) {
           user = await User.findOne({
             role: "admin",
@@ -64,21 +78,10 @@ export const onTicketCreated = inngest.createFunction(
         return user;
       });
 
-      await setp.run("send-email-notification", async () => {
-        if (moderator) {
-          const finalTicket = await Ticket.findById(ticket._id);
-          await sendMail(
-            moderator.email,
-            "Ticket Assigned",
-            `A new ticket is assigned to you ${finalTicket.title}`
-          );
-        }
-      });
-
       return { success: true };
     } catch (err) {
       console.error("❌ Error running the step", err.message);
-      return { success: false };
+      throw err;
     }
   }
 );
