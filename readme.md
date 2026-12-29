@@ -1,235 +1,94 @@
-```markdown
-# AI Ticket Assistant
+# AI Ticket Desk
 
-An AI-powered ticket management system that automatically categorizes, prioritizes, and assigns support tickets to the most appropriate moderators based on their skills.
+A full-stack support ticket app where users submit issues, **Google Gemini** analyzes them in the background (priority, notes, and required skills), and tickets get assigned to a matching moderator.
 
-## 🚀 Features
+- **Live App:** https://ai-ticket-desk.vercel.app
+- **Backend API:** https://ai-ticket-assistant-backend-y3ze.onrender.com
 
-### 🤖 AI-Powered Ticket Processing
+## Screenshots
 
-- Automatic ticket categorization
-- Smart priority assignment
-- Skill-based moderator matching
-- AI-generated helpful notes for moderators
+### Create Ticket & Dashboard
+![Create Ticket Dashboard](./screenshots/tickets-dashboard.png)
 
-### 👨‍💻 Smart Moderator Assignment
+### All Tickets (AI-Triaged Priorities)
+![Tickets List](./screenshots/tickets-list.png)
 
-- Automatic matching of tickets to moderators based on skills
-- Fallback to admin assignment if no matching moderator is found
-- Skill-based routing system
+### Ticket Details & AI Triage Notes
+![Ticket Details](./screenshots/ticket-details.png)
 
-### 👥 User Management
+## What It Does
 
-- Role-based access control (User, Moderator, Admin)
-- Skill management for moderators
-- User authentication with JWT
+I built this project to learn how background jobs and AI APIs fit into a normal MERN-style backend. Instead of making the user wait for the AI response while creating a ticket, the backend saves the ticket right away and lets **Inngest** handle the Gemini API call and moderator assignment in the background.
 
-### ⚡ Background Processing
+### Features
 
-- Event-driven architecture using Inngest
-- Asynchronous ticket processing
+- Sign up and log in with JWT authentication (`bcrypt` for password hashing)
+- Three roles:
+  - **User:** creates tickets and views their own tickets (with status, priority, skills, assigned moderator, and AI notes)
+  - **Moderator:** views all tickets and AI triage details
+  - **Admin:** views all tickets and manages user roles & skills from the `/admin` page
+- Automatic ticket analysis using the Gemini API (`priority`, `helpfulNotes`, `relatedSkills`)
+- Automatic assignment to a moderator whose skills match (falls back to an admin if no moderator matches)
 
-## 🛠️ Tech Stack
+## How It Works
 
-- **Backend:** Node.js with Express
-- **Database:** MongoDB
-- **Authentication:** JWT
-- **Background Jobs:** Inngest
-- **AI Integration:** Google Gemini API
-- **Development:** Nodemon
+1. A user submits a ticket from the frontend (`POST /api/tickets`).
+2. The backend saves it in MongoDB with status `TODO` and triggers a `ticket/created` event in Inngest.
+3. Inngest runs the `on-ticket-created` function in the background (one at a time, with retries).
+4. The function calls the Gemini REST API to get a summary, priority, helpful notes, and required skills as JSON.
+5. It updates the ticket in MongoDB and changes status to `IN_PROGRESS`.
+6. It searches for a moderator with matching skills and sets `assignedTo` (or falls back to an admin).
 
-## 📋 Prerequisites
+## Tech Stack
 
-- Node.js (v14 or higher)
-- MongoDB
-- Google Gemini API key
+- **Frontend:** React 19, Vite, React Router, Tailwind CSS, DaisyUI (deployed on Vercel)
+- **Backend:** Node.js, Express 5, Mongoose, JWT, bcrypt (deployed on Render)
+- **Database:** MongoDB Atlas
+- **AI:** Google Gemini REST API (with fallback models in case a model hits `503`/`429`)
+- **Background Jobs:** Inngest Cloud (handles retries, step caching, and gives a dashboard to inspect runs)
 
-## ⚙️ Installation
+## API Routes
 
-### 1. Clone the Repository
+- `POST /api/auth/signup` — create a new user account
+- `POST /api/auth/login` — log in and get a JWT
+- `POST /api/auth/logout` — verify token and log out
+- `GET /api/auth/users` — list all users (admin only)
+- `POST /api/auth/update-user` — update role and skills (admin only)
+- `POST /api/tickets` — create a ticket
+- `GET /api/tickets` — get own tickets (user) or all tickets (moderator/admin)
+- `GET /api/tickets/:id` — get details of one ticket
+- `POST /api/inngest` — Inngest webhook endpoint
+
+## Run Locally
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/SamarjeetRay/ai-ticket-desk.git
+cd ai-ticket-desk
+
+# Backend
 cd ai-ticket-assistant
-```
+npm install
 
-### 2. Install Dependencies
-
-```bash
+# Frontend
+cd ../ai-ticket-frontend
 npm install
 ```
 
-### 3. Environment Setup
-
-Create a `.env` file in the root directory:
-
-```env
-# MongoDB
-MONGO_URI=your_mongodb_uri
-
-# JWT
-JWT_SECRET=your_jwt_secret
-
-# AI (Gemini)
-GEMINI_API_KEY=your_gemini_api_key
-
-# Application
-APP_URL=http://localhost:3000
-```
-
-## 🚀 Running the Application
-
-### Start the Main Server
+Copy `ai-ticket-assistant/.env.sample` to `ai-ticket-assistant/.env` and add your `MONGO_URI`, `JWT_SECRET`, and `GEMINI_API_KEY`. Then run these in three terminals:
 
 ```bash
-npm run dev
+# Terminal 1 - Backend (http://localhost:3000)
+cd ai-ticket-assistant && npm run dev
+
+# Terminal 2 - Inngest Dev Server (http://localhost:8288)
+cd ai-ticket-assistant && npm run inngest-dev
+
+# Terminal 3 - Frontend (http://localhost:5173)
+cd ai-ticket-frontend && npm run dev
 ```
 
-### Start the Inngest Development Server
+## Notes / Things I'd Add Next
 
-Open another terminal and run:
-
-```bash
-npm run inngest-dev
-```
-
-The Inngest development server will be available at:
-
-```text
-http://localhost:8288
-```
-
-## 📝 API Endpoints
-
-### Authentication
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/auth/signup` | Register a new user |
-| POST | `/api/auth/login` | Login and get JWT token |
-
-### Tickets
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/tickets` | Create a new ticket |
-| GET | `/api/tickets` | Get all tickets for logged-in user |
-| GET | `/api/tickets/:id` | Get ticket details |
-
-### Admin
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/auth/users` | Get all users (Admin only) |
-| POST | `/api/auth/update-user` | Update user role and skills (Admin only) |
-
-## 🔄 Ticket Processing Flow
-
-### 1. Ticket Creation
-
-- User submits a ticket with a title and description
-- System creates the initial ticket record
-
-### 2. AI Processing
-
-- Inngest triggers the `on-ticket-created` event
-- AI analyzes the ticket content
-- Generates:
-  - Required skills
-  - Priority level
-  - Helpful notes
-  - Ticket type
-
-### 3. Moderator Assignment
-
-- System searches for moderators with matching skills
-- Uses skill-based matching
-- Falls back to admin if no matching moderator is found
-- Updates the ticket with the assignment
-
-## 🧪 Testing
-
-### Start the Inngest Development Server
-
-```bash
-npm run inngest-dev
-```
-
-The Inngest development server will be available at:
-
-```text
-http://localhost:8288
-```
-
-### Test Ticket Creation
-
-```bash
-curl -X POST http://localhost:3000/api/tickets \
--H "Content-Type: application/json" \
--H "Authorization: Bearer YOUR_JWT_TOKEN" \
--d '{
-  "title": "Database Connection Issue",
-  "description": "Experiencing intermittent database connection timeouts"
-}'
-```
-
-## 🔍 Troubleshooting
-
-### Port Conflicts
-
-If you see an "address already in use" error:
-
-#### Linux / macOS
-
-```bash
-lsof -i :8288
-kill -9 <PID>
-```
-
-#### Windows PowerShell
-
-```powershell
-netstat -ano | findstr :8288
-taskkill /PID <PID> /F
-```
-
-### AI Processing Errors
-
-- Verify `GEMINI_API_KEY` in `.env`
-- Check API quota and limits
-- Validate request format
-- Check server logs for errors
-
-### MongoDB Connection Issues
-
-- Verify MongoDB is running
-- Check the `MONGO_URI`
-- Make sure the database is accessible
-
-## 📦 Dependencies
-
-- `@inngest/agent-kit`: `^0.7.3`
-- `bcrypt`: `^5.1.1`
-- `cors`: `^2.8.5`
-- `dotenv`: `^16.5.0`
-- `express`: `^5.1.0`
-- `inngest`: `^3.35.0`
-- `jsonwebtoken`: `^9.0.2`
-- `mongoose`: `^8.13.2`
-- `nodemailer`: `^6.10.1`
-
-## 🔐 Security
-
-Never commit sensitive credentials to Git.
-
-Add the following to `.gitignore`:
-
-```text
-.env
-node_modules/
-```
-
-## 📄 License
-
-This project is intended for educational and portfolio purposes.
-```
+- Ability for moderators to update ticket status (`RESOLVED`, `CLOSED`) and reply
+- Filter tickets by status, priority, or assigned moderator
+- Email notifications on ticket assignment
