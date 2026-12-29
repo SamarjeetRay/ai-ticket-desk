@@ -1,69 +1,69 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { API_BASE_URL } from "../lib/api.js";
 
 export default function AdminPanel() {
   const [users, setUsers] = useState([]);
-  const [filteredUsers, setFilteredUsers] = useState([]);
   const [editingUser, setEditingUser] = useState(null);
   const [formData, setFormData] = useState({ role: "", skills: "" });
   const [searchQuery, setSearchQuery] = useState("");
+  const [error, setError] = useState("");
 
   const token = localStorage.getItem("token");
 
-  useEffect(() => {
-    fetchUsers();
-  }, []);
-
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     try {
-      const res = await fetch(`${import.meta.env.VITE_SERVER_URL}/auth/users`, {
+      setError("");
+      const res = await fetch(`${API_BASE_URL}/auth/users`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
       });
       const data = await res.json();
       if (res.ok) {
-        setUsers(data);
-        setFilteredUsers(data);
+        setUsers(Array.isArray(data) ? data : []);
       } else {
-        console.error(data.error);
+        setError(data.error || data.message || "Failed to fetch users");
+        console.error(data.error || data.message);
       }
     } catch (err) {
+      setError("Error fetching users");
       console.error("Error fetching users", err);
     }
-  };
+  }, [token]);
+
+  useEffect(() => {
+    fetchUsers();
+  }, [fetchUsers]);
 
   const handleEditClick = (user) => {
     setEditingUser(user.email);
     setFormData({
-      role: user.role,
-      skills: user.skills?.join(", "),
+      role: user.role || "user",
+      skills: user.skills?.join(", ") || "",
     });
   };
 
   const handleUpdate = async () => {
     try {
-      const res = await fetch(
-        `${import.meta.env.VITE_SERVER_URL}/auth/update-user`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            email: editingUser,
-            role: formData.role,
-            skills: formData.skills
-              .split(",")
-              .map((skill) => skill.trim())
-              .filter(Boolean),
-          }),
-        }
-      );
+      const res = await fetch(`${API_BASE_URL}/auth/update-user`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          email: editingUser,
+          role: formData.role,
+          skills: (formData.skills || "")
+            .split(",")
+            .map((skill) => skill.trim())
+            .filter(Boolean),
+        }),
+      });
 
       const data = await res.json();
       if (!res.ok) {
-        console.error(data.error || "Failed to update user");
+        alert(data.error || data.message || "Failed to update user");
         return;
       }
 
@@ -71,95 +71,120 @@ export default function AdminPanel() {
       setFormData({ role: "", skills: "" });
       fetchUsers();
     } catch (err) {
+      alert("Update failed");
       console.error("Update failed", err);
     }
   };
 
-  const handleSearch = (e) => {
-    const query = e.target.value.toLowerCase();
-    setSearchQuery(query);
-    setFilteredUsers(
-      users.filter((user) => user.email.toLowerCase().includes(query))
-    );
-  };
+  const filteredUsers = users.filter((user) =>
+    user.email.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   return (
-    <div className="max-w-4xl mx-auto mt-10">
-      <h1 className="text-2xl font-bold mb-6">Admin Panel - Manage Users</h1>
+    <main className="max-w-4xl mx-auto px-6 py-10">
+      <div className="mb-6">
+        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary mb-1">
+          Administration
+        </p>
+        <h1 className="text-2xl font-bold text-base-content">Manage users</h1>
+      </div>
+
+      {error && (
+        <div className="mb-4 p-3 rounded-lg bg-red-950/50 border border-red-900/80 text-sm text-red-300">
+          {error}
+        </div>
+      )}
+
       <input
         type="text"
-        className="input input-bordered w-full mb-6"
-        placeholder="Search by email"
+        className="field-input mb-6"
+        placeholder="Search by email..."
         value={searchQuery}
-        onChange={handleSearch}
+        onChange={(e) => setSearchQuery(e.target.value)}
       />
-      {filteredUsers.map((user) => (
-        <div
-          key={user._id}
-          className="bg-base-100 shadow rounded p-4 mb-4 border"
-        >
-          <p>
-            <strong>Email:</strong> {user.email}
-          </p>
-          <p>
-            <strong>Current Role:</strong> {user.role}
-          </p>
-          <p>
-            <strong>Skills:</strong>{" "}
-            {user.skills && user.skills.length > 0
-              ? user.skills.join(", ")
-              : "N/A"}
-          </p>
 
-          {editingUser === user.email ? (
-            <div className="mt-4 space-y-2">
-              <select
-                className="select select-bordered w-full"
-                value={formData.role}
-                onChange={(e) =>
-                  setFormData({ ...formData, role: e.target.value })
-                }
-              >
-                <option value="user">User</option>
-                <option value="moderator">Moderator</option>
-                <option value="admin">Admin</option>
-              </select>
-
-              <input
-                type="text"
-                placeholder="Comma-separated skills"
-                className="input input-bordered w-full"
-                value={formData.skills}
-                onChange={(e) =>
-                  setFormData({ ...formData, skills: e.target.value })
-                }
-              />
-
-              <div className="flex gap-2">
-                <button
-                  className="btn btn-success btn-sm"
-                  onClick={handleUpdate}
-                >
-                  Save
-                </button>
-                <button
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => setEditingUser(null)}
-                >
-                  Cancel
-                </button>
+      <div className="space-y-3">
+        {filteredUsers.map((user) => (
+          <div key={user._id} className="surface-card p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <p className="font-mono text-sm font-medium text-base-content">
+                  {user.email}
+                </p>
+                <p className="text-xs text-neutral-content/65">
+                  Skills:{" "}
+                  <span className="text-neutral-content">
+                    {user.skills && user.skills.length > 0
+                      ? user.skills.join(", ")
+                      : "None"}
+                  </span>
+                </p>
               </div>
+              <span className="text-[11px] font-semibold uppercase tracking-wide px-2.5 py-0.5 rounded-full bg-base-200 border border-base-300 text-neutral-content">
+                {user.role}
+              </span>
             </div>
-          ) : (
-            <button
-              className="btn btn-primary btn-sm mt-2"
-              onClick={() => handleEditClick(user)}
-            >
-              Edit
-            </button>
-          )}
-        </div>
-      ))}
-    </div>
+
+            {editingUser === user.email ? (
+              <div className="mt-4 pt-4 border-t border-base-300 space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-neutral-content/90 mb-1">
+                    Role
+                  </label>
+                  <select
+                    className="field-input"
+                    value={formData.role}
+                    onChange={(e) =>
+                      setFormData({ ...formData, role: e.target.value })
+                    }
+                  >
+                    <option value="user">User</option>
+                    <option value="moderator">Moderator</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-neutral-content/90 mb-1">
+                    Skills (comma-separated)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="React, Node.js, MongoDB"
+                    className="field-input"
+                    value={formData.skills}
+                    onChange={(e) =>
+                      setFormData({ ...formData, skills: e.target.value })
+                    }
+                  />
+                </div>
+
+                <div className="flex gap-2">
+                  <button
+                    className="btn-pine !py-1.5 !px-3.5 !text-sm"
+                    onClick={handleUpdate}
+                  >
+                    Save changes
+                  </button>
+                  <button
+                    className="btn-quiet"
+                    onClick={() => setEditingUser(null)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                className="btn-quiet mt-3 !py-1.5 !px-3 !text-xs"
+                onClick={() => handleEditClick(user)}
+              >
+                Edit user
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    </main>
   );
 }

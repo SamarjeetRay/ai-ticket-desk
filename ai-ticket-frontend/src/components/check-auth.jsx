@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 function CheckAuth({ children, protectedRoute }) {
@@ -10,13 +10,13 @@ function CheckAuth({ children, protectedRoute }) {
 
     if (protectedRoute) {
       if (!token) {
-        navigate("/login");
+        navigate("/login", { replace: true });
       } else {
         setLoading(false);
       }
     } else {
       if (token) {
-        navigate("/");
+        navigate("/", { replace: true });
       } else {
         setLoading(false);
       }
