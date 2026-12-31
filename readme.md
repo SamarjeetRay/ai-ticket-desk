@@ -1,8 +1,8 @@
-# AI Ticket Desk
+# TechSupport AI
 
 A full-stack support ticket app where users submit issues, **Google Gemini** analyzes them in the background (priority, notes, and required skills), and tickets get assigned to a matching moderator.
 
-- **Live App:** https://ai-ticket-desk.vercel.app
+- **Live App:** https://techsupport-ai.vercel.app
 - **Backend API:** https://ai-ticket-assistant-backend-y3ze.onrender.com
 
 ## Screenshots
@@ -41,7 +41,7 @@ I built this project to learn how background jobs and AI APIs fit into a normal 
 
 ## Tech Stack
 
-- **Frontend:** React 19, Vite, React Router, Tailwind CSS, DaisyUI (deployed on Vercel)
+- **Frontend:** React 19, Vite, React Router, CSS, Lucide (deployed on Vercel)
 - **Backend:** Node.js, Express 5, Mongoose, JWT, bcrypt (deployed on Render)
 - **Database:** MongoDB Atlas
 - **AI:** Google Gemini REST API (with fallback models in case a model hits `503`/`429`)
@@ -62,8 +62,8 @@ I built this project to learn how background jobs and AI APIs fit into a normal 
 ## Run Locally
 
 ```bash
-git clone https://github.com/SamarjeetRay/ai-ticket-desk.git
-cd ai-ticket-desk
+git clone https://github.com/SamarjeetRay/techsupport-ai.git
+cd techsupport-ai
 
 # Backend
 cd ai-ticket-assistant

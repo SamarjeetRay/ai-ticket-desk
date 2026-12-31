@@ -1,0 +1,60 @@
+/* Shared colors for the entire app. Edit these two palettes to change the theme.
+   --fill controls buttons. --logo sets the mark. --link is for text on a light or dark surface. */
+:root {
+  color-scheme: light;
+  --canvas: #f5f5f7;
+  --surface: #ffffff;
+  --field: var(--surface);
+  --ink: #1d1d1f;
+  --secondary: #424245;
+  --muted: #606066;
+  --placeholder: #6a6a70;
+  --line: #dedee2;
+  --outline: #c7c7cc;
+  --input-line: #909096;
+  --logo: var(--ink);
+
+  --fill: #0071e3;
+  --on-fill: #ffffff;
+  --hover-fill: #005bbf;
+  --link: #0066cc;
+  --focus: #007aff;
+  --wash: #e9f3ff;
+  --highlight: #f5f9ff;
+
+  /* Ticket status, priority and validation messages */
+  --neutral: #f2f2f7;
+  --danger: #bf2720;
+  --warning: #965000;
+  --success: #13713a;
+  --success-wash: #e3f8ea;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #000000;
+  --surface: #1c1c1e;
+  --field: #2c2c2e;
+  --ink: #f5f5f7;
+  --secondary: #dedee3;
+  --muted: #b6b6bf;
+  --placeholder: #acacb6;
+  --line: #38383a;
+  --outline: #545458;
+  --input-line: #7c7c83;
+  --logo: var(--ink);
+
+  --fill: #0071e3;
+  --on-fill: #ffffff;
+  --hover-fill: #0062c8;
+  --link: #64b4ff;
+  --focus: #0a84ff;
+  --wash: #122e4a;
+  --highlight: #202832;
+
+  --neutral: #323235;
+  --danger: #ff7970;
+  --warning: #ffb340;
+  --success: #52d87b;
+  --success-wash: #163823;
+}
