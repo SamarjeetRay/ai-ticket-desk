@@ -39,6 +39,24 @@ fieldset {
 body {
   background: var(--depth-backdrop);
   background-attachment: fixed;
+  position: relative;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: clamp(24px, 4svh, 48px) clamp(16px, 3vw, 48px);
+  background: url("/headset-hero.png") center center / contain no-repeat;
+  max-height: 86svh;
+  margin: auto;
+  pointer-events: none;
+  z-index: 0;
+}
+body:has(.workspace)::before {
+  opacity: var(--headset-workspace-opacity);
+}
+#root {
+  position: relative;
+  z-index: 1;
 }
 ul,
 fieldset {
@@ -241,25 +259,13 @@ fieldset {
   position: relative;
   min-height: 100svh;
   overflow: hidden;
-  background: var(--depth-backdrop);
+  background: transparent;
 }
 .welcome:before {
-  content: "";
-  position: absolute;
-  inset: clamp(24px, 4svh, 48px) clamp(16px, 3vw, 48px);
-  background: url("/headset-hero.png") center center / contain no-repeat;
-  max-height: 86svh;
-  margin: auto;
-  pointer-events: none;
-  z-index: 1;
+  content: none;
 }
 .welcome::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--depth-welcome-pools);
-  pointer-events: none;
-  z-index: 0;
+  content: none;
 }
 .welcome .mast {
   position: absolute;
@@ -561,6 +567,7 @@ li + li {
 .person p {
   margin-top: 4px;
   font-size: 0.9375rem;
+  color: var(--reading-ink);
 }
 .status,
 .priority,
@@ -665,6 +672,7 @@ dialog .section-heading button {
   max-width: 66ch;
   margin-top: 12px;
   line-height: 1.7;
+  color: var(--reading-ink);
 }
 .notes {
   margin-top: 32px;
@@ -848,18 +856,20 @@ dd + dt {
     --art: clamp(260px, 46svh, 380px);
     --art-top: clamp(56px, 8svh, 88px);
     padding-top: clamp(160px, 25svh, 232px);
-    background: var(--depth-backdrop);
+    background: transparent;
   }
   .welcome::after {
-    background: var(--depth-welcome-mobile-pools);
+    content: none;
   }
   .welcome:before {
-    inset: var(--art-top) 16px auto;
-    height: var(--art);
+    content: none;
+  }
+  body::before {
+    inset: clamp(56px, 8svh, 88px) 16px auto;
+    height: clamp(260px, 46svh, 380px);
     max-height: none;
     margin: 0;
-    background:
-      url("/headset-hero.png") center top / contain no-repeat;
+    background-position: center top;
   }
   .welcome .mast {
     inset: 16px var(--gutter) auto;
