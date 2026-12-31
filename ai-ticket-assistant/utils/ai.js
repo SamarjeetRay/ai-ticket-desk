@@ -35,54 +35,69 @@ Ticket information:
       model
     )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: "application/json",
-        },
-      }),
-      signal: AbortSignal.timeout(25000),
-    });
+    let res;
+    try {
+      res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+          },
+        }),
+        signal: AbortSignal.timeout(25000),
+      });
+    } catch (error) {
+      lastError = new Error(
+        `Gemini network/timeout error on ${model}: ${error.message}`
+      );
+      console.warn(`⚠️ ${lastError.message} — trying fallback model...`);
+      continue;
+    }
 
-    if (res.ok) {
-      data = await res.json();
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      lastError = new Error(
+        `Gemini API error on ${model} (${res.status}): ${errText.slice(0, 300)}`
+      );
+      if (![404, 429, 500, 502, 503, 504].includes(res.status)) {
+        throw lastError;
+      }
+      console.warn(`⚠️ ${lastError.message} — trying fallback model...`);
+      continue;
+    }
+
+    const payload = await res.json().catch(() => null);
+    const raw = payload?.candidates?.[0]?.content?.parts
+      ?.map((part) => part?.text || "")
+      .join("");
+
+    if (typeof raw !== "string" || !raw.trim()) {
+      lastError = new Error(`Gemini returned empty content on ${model}`);
+      console.warn(`⚠️ ${lastError.message} — trying fallback model...`);
+      continue;
+    }
+
+    try {
+      const match = raw.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+      const jsonString = match ? match[1] : raw.trim();
+      data = JSON.parse(jsonString);
       break;
+    } catch (e) {
+      lastError = new Error(
+        `Failed to parse JSON from Gemini on ${model}: ${e.message}`
+      );
+      console.warn(`⚠️ ${lastError.message} — trying fallback model...`);
+      continue;
     }
-
-    const errText = await res.text().catch(() => "");
-    lastError = new Error(
-      `Gemini API error on ${model} (${res.status}): ${errText.slice(0, 300)}`
-    );
-    if (![404, 429, 503].includes(res.status)) {
-      throw lastError;
-    }
-    console.warn(`⚠️ ${lastError.message} — trying fallback model...`);
   }
 
   if (!data) {
     throw lastError || new Error("All Gemini models failed");
   }
 
-  const raw = data?.candidates?.[0]?.content?.parts
-    ?.map((part) => part?.text || "")
-    .join("");
-
-  if (typeof raw !== "string" || !raw.trim()) {
-    console.log("AI response returned empty or non-text content");
-    return null;
-  }
-
-  try {
-    const match = raw.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
-    const jsonString = match ? match[1] : raw.trim();
-    return JSON.parse(jsonString);
-  } catch (e) {
-    console.log("Failed to parse JSON from AI response: " + e.message);
-    return null;
-  }
+  return data;
 };
 
 export default analyzeTicket;

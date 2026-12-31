@@ -24,31 +24,37 @@ export const onTicketCreated = inngest.createFunction(
         return ticketObject;
       });
 
-      await step.run("update-ticket-status", async () => {
-        await Ticket.findByIdAndUpdate(ticket._id, { status: "TODO" });
-      });
-
       const aiResponse = await step.run("gemini-triage", async () => {
-        return await analyzeTicket(ticket);
+        const result = await analyzeTicket(ticket);
+        if (!result || typeof result !== "object") {
+          throw new Error("Gemini triage returned an invalid response");
+        }
+        return result;
       });
 
       const relatedskills = await step.run("ai-processing", async () => {
-        let skills = [];
-        if (aiResponse) {
-          const normalizedSkills = Array.isArray(aiResponse.relatedSkills)
-            ? aiResponse.relatedSkills.filter(Boolean)
-            : [];
-          await Ticket.findByIdAndUpdate(ticket._id, {
-            priority: !["low", "medium", "high"].includes(aiResponse.priority)
-              ? "medium"
-              : aiResponse.priority,
-            helpfulNotes: aiResponse.helpfulNotes,
-            status: "IN_PROGRESS",
-            relatedSkills: normalizedSkills,
-          });
-          skills = normalizedSkills;
-        }
-        return skills;
+        const normalizedSkills = Array.isArray(aiResponse.relatedSkills)
+          ? aiResponse.relatedSkills
+              .filter((skill) => typeof skill === "string")
+              .map((skill) => skill.trim())
+              .filter(Boolean)
+          : [];
+        const rawPriority =
+          typeof aiResponse.priority === "string"
+            ? aiResponse.priority.trim().toLowerCase()
+            : "";
+        await Ticket.findByIdAndUpdate(ticket._id, {
+          priority: ["low", "medium", "high"].includes(rawPriority)
+            ? rawPriority
+            : "medium",
+          helpfulNotes:
+            typeof aiResponse.helpfulNotes === "string"
+              ? aiResponse.helpfulNotes
+              : "",
+          status: "IN_PROGRESS",
+          relatedSkills: normalizedSkills,
+        });
+        return normalizedSkills;
       });
 
       await step.run("assign-moderator", async () => {

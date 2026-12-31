@@ -44,7 +44,11 @@ function Header({ user, logout, compose }) {
             )}
             <div className="account">
               {user.email && (
-                <span className="identity" title={user.email}>
+                <span
+                  className="identity"
+                  title={user.email}
+                  aria-label={"Signed in as " + user.email}
+                >
                   <b aria-hidden="true">{user.email[0].toUpperCase()}</b>
                   <span>{user.email}</span>
                 </span>

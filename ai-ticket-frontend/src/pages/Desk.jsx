@@ -30,7 +30,9 @@ const icons = [
 ];
 
 function TicketRow({ ticket }) {
-  const [, Icon, tone] = icons.find(([match]) => match.test(ticket.title)) || [
+  const [, Icon, tone] = icons.find(([match]) =>
+    match.test(ticket.title || ""),
+  ) || [
     null,
     MessageSquare,
     "blue",

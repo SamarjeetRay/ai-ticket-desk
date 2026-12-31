@@ -406,10 +406,11 @@ dialog {
 }
 .identity b {
   border-radius: 50%;
-  padding: 6px;
   background: var(--frost);
   width: 34px;
-  text-align: center;
+  height: 34px;
+  display: grid;
+  place-items: center;
   flex: none;
 }
 .identity span,
@@ -752,8 +753,11 @@ dd + dt {
     margin: 0;
     padding: 0;
     border: 0;
+    gap: 4px;
   }
-  .identity,
+  .identity {
+    max-width: 180px;
+  }
   .home,
   .create {
     display: none;
@@ -885,7 +889,8 @@ dd + dt {
   }
   .headings,
   .summary p,
-  .symbol {
+  .symbol,
+  .identity span {
     display: none;
   }
   .ticket {

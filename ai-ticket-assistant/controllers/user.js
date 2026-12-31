@@ -29,6 +29,11 @@ export const signup = async (req, res) => {
     const { password: _, ...safeUser } = user.toObject();
     res.json({ user: safeUser, token });
   } catch (error) {
+    if (error?.code === 11000) {
+      return res
+        .status(409)
+        .json({ error: "An account with this email already exists." });
+    }
     res.status(500).json({ error: "Signup failed", details: error.message });
   }
 };
