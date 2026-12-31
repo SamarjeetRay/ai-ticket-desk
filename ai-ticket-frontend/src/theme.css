@@ -37,9 +37,7 @@
       transparent 72%,
       rgba(255, 255, 255, 0.12) 100%
     );
-  --liquid-blur: blur(2px) saturate(180%) contrast(1.04) brightness(1.06);
-  --liquid-auth-blur: blur(10px) saturate(190%) contrast(1.04) brightness(1.06);
-  --liquid-panel-blur: blur(12px) saturate(180%) contrast(1.03) brightness(1.04);
+  --liquid-blur: blur(10px) saturate(190%) contrast(1.04) brightness(1.06);
   --liquid-backdrop-blur: blur(10px);
   --liquid-border: rgba(255, 255, 255, 0.78);
   --liquid-shadow:
@@ -76,7 +74,6 @@
     radial-gradient(56% 36% at 50% 92%, rgba(34, 176, 212, 0.2) 0%, transparent 68%);
   --liquid-auth-ink: #162238;
   --liquid-auth-link: #003b8c;
-  --headset-workspace-opacity: 0.32;
   --reading-ink: #000;
   --shade: rgba(35, 74, 131, 0.1);
   --halo: rgba(0, 102, 213, 0.16);
