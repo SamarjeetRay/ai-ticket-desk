@@ -7,8 +7,11 @@ A full-stack support ticket app where users submit issues, **Google Gemini** ana
 
 ## Screenshots
 
-### Create Ticket & Dashboard
-![Create Ticket Dashboard](./screenshots/tickets-dashboard.png)
+### Sign In (Liquid Glass)
+![Sign In](./screenshots/sign-in.png)
+
+### Create Ticket Modal (Liquid Glass)
+![Create Ticket Modal](./screenshots/tickets-dashboard.png)
 
 ### All Tickets (AI-Triaged Priorities)
 ![Tickets List](./screenshots/tickets-list.png)

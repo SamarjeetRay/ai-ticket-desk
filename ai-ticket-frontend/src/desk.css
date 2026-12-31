@@ -37,9 +37,7 @@ fieldset {
   margin: 0;
 }
 body {
-  background:
-    linear-gradient(135deg, var(--surface), transparent 37%),
-    linear-gradient(25deg, var(--sky), var(--canvas) 50%, var(--sky));
+  background: var(--depth-backdrop);
   background-attachment: fixed;
 }
 ul,
@@ -70,7 +68,8 @@ h2 {
   flex-wrap: wrap;
 }
 .queue small {
-  background: var(--neutral);
+  background: var(--liquid-subtle-bg);
+  border: 1px solid var(--liquid-subtle-border);
   color: var(--secondary);
   font-size: 0.9375rem;
   font-weight: 600;
@@ -174,12 +173,13 @@ select {
   padding: 11px 14px;
   font-size: 1rem;
   font-weight: 400;
-  background: var(--surface);
-  border: 1px solid var(--input-line);
+  background: var(--liquid-field-bg);
+  border: 1px solid var(--liquid-field-border);
   border-radius: var(--radius);
-  box-shadow: 0 1px 2px var(--field-shadow);
+  box-shadow: var(--liquid-field-shadow);
 }
 :is(input, textarea, select):focus-visible {
+  background: var(--liquid-field-focus-bg);
   border-color: var(--focus);
   outline: 1px solid var(--focus);
   outline-offset: 0;
@@ -240,52 +240,99 @@ fieldset {
 .welcome {
   position: relative;
   min-height: 100svh;
-  background: linear-gradient(
-    120deg,
-    var(--surface),
-    var(--canvas) 45%,
-    var(--sky)
-  );
+  overflow: hidden;
+  background: var(--depth-backdrop);
 }
 .welcome:before {
   content: "";
   position: absolute;
-  inset: 0;
-  background: url("/support.jpg") center / cover no-repeat;
+  inset: clamp(24px, 4svh, 48px) clamp(16px, 3vw, 48px);
+  background: url("/headset-hero.png") center center / contain no-repeat;
+  max-height: 86svh;
+  margin: auto;
   pointer-events: none;
+  z-index: 1;
+}
+.welcome::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--depth-welcome-pools);
+  pointer-events: none;
+  z-index: 0;
 }
 .welcome .mast {
   position: absolute;
   inset: clamp(18px, 4vh, 48px) 4% auto;
+  z-index: 3;
 }
 .welcome main {
+  position: relative;
+  z-index: 2;
   display: grid;
-  align-items: center;
-  /* Keep the right edge of the form clear of the headset at 55%. */
-  padding: 96px 0 64px max(5vw, min(14.5vw, calc(50vw - 400px)));
+  place-items: center;
+  padding: 96px var(--gutter) 64px;
   min-height: 100svh;
+}
+.access,
+.workspace main {
+  position: relative;
 }
 .access,
 .workspace main,
 dialog {
-  border: 1px solid var(--edge);
-  box-shadow:
-    0 16px 44px var(--shade),
-    inset 0 0 0 1px var(--glass);
+  overflow: hidden;
+  border: 1px solid var(--liquid-border);
+  box-shadow: var(--liquid-shadow);
   border-radius: var(--sheet-radius);
-  background: var(--panel-glass);
-  -webkit-backdrop-filter: blur(24px) saturate(125%);
-  backdrop-filter: blur(24px) saturate(125%);
+  background: var(--liquid-bg);
+  -webkit-backdrop-filter: var(--liquid-panel-blur);
+  backdrop-filter: var(--liquid-panel-blur);
+}
+:is(.access, .workspace main, dialog)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--liquid-sheen);
+  z-index: 0;
+}
+:is(.access, .workspace main, dialog) > * {
+  position: relative;
+  z-index: 1;
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .access, .workspace main, dialog {
+  .access,
+  .workspace main,
+  dialog {
     background: var(--frost);
   }
 }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .access,
+  .workspace main,
+  dialog {
+    background: var(--frost);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  :is(.access, .workspace main, dialog)::before {
+    display: none;
+  }
+  input,
+  textarea,
+  select {
+    background: var(--surface);
+    border-color: var(--input-line);
+  }
+}
 .access {
-  width: clamp(400px, 35vw, 504px);
+  width: clamp(400px, 35vw, 480px);
   padding: clamp(32px, 3vw, 48px);
   --field-gap: 24px;
+  -webkit-backdrop-filter: var(--liquid-auth-blur);
+  backdrop-filter: var(--liquid-auth-blur);
 }
 .access h1 {
   font-size: clamp(2rem, 3.25vw, 2.75rem);
@@ -294,6 +341,14 @@ dialog {
 .access > p {
   margin-top: 8px;
   font-size: clamp(1rem, 1.25vw, 1.125rem);
+  color: var(--liquid-auth-ink);
+}
+.access input::placeholder {
+  color: var(--liquid-auth-ink);
+  opacity: 0.68;
+}
+.access .alternate a {
+  color: var(--liquid-auth-link);
 }
 .access form {
   margin-top: 32px;
@@ -324,23 +379,15 @@ dialog {
   display: inline-block;
   padding-block: 8px;
 }
-/* Fit the artwork to the limiting edge, feathering into the page on wide or tall displays. */
+/* Fit the centered transparent headset with breathing room across tall or ultra-wide displays. */
 @media (min-width: 861px) and (max-aspect-ratio: 3/2) {
   .welcome:before {
-    background-size: 100% auto;
-    mask: linear-gradient(transparent, black 12%, black 90%, transparent)
-      center / 100% 62.5vw no-repeat;
+    background-size: min(82vw, 760px) auto;
   }
 }
 @media (min-width: 861px) and (min-aspect-ratio: 19/10) {
   .welcome:before {
-    background-size: auto 108%;
-    background-position: 75% center;
-    mask: linear-gradient(90deg, transparent, black 20%, black 94%, transparent)
-      75% center / 173svh 100% no-repeat;
-  }
-  .welcome main {
-    padding-left: max(5vw, calc(32vw - 252px));
+    background-size: auto clamp(540px, 84svh, 840px);
   }
 }
 
@@ -406,7 +453,8 @@ dialog {
 }
 .identity b {
   border-radius: 50%;
-  background: var(--frost);
+  background: var(--liquid-subtle-bg);
+  border: 1px solid var(--liquid-subtle-border);
   width: 34px;
   height: 34px;
   display: grid;
@@ -573,7 +621,9 @@ body:has(dialog[open]) {
 }
 dialog {
   color: var(--ink);
-  background-color: var(--halo);
+  background: var(--liquid-bg);
+  -webkit-backdrop-filter: var(--liquid-blur);
+  backdrop-filter: var(--liquid-blur);
   width: min(620px, 92vw);
   padding: 28px 32px 32px;
   max-height: 92dvh;
@@ -581,7 +631,8 @@ dialog {
 }
 dialog::backdrop {
   background: var(--scrim);
-  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: var(--liquid-backdrop-blur);
+  backdrop-filter: var(--liquid-backdrop-blur);
 }
 dialog h2 {
   font-size: 1.75rem;
@@ -670,13 +721,15 @@ dd + dt {
   font-weight: 500;
   justify-self: start;
   color: var(--secondary);
-  background: var(--neutral);
+  background: var(--liquid-subtle-bg);
+  border: 1px solid var(--liquid-subtle-border);
   padding: 4px 12px;
   border-radius: 16px;
 }
 .person form {
   margin-top: 16px;
-  background: var(--wash);
+  background: var(--liquid-subtle-bg);
+  border: 1px solid var(--liquid-subtle-border);
   padding: 24px;
   border-radius: 16px;
 }
@@ -792,23 +845,21 @@ dd + dt {
 }
 @media (max-width: 860px) {
   .welcome {
-    --art: clamp(104px, calc(44svh - 166px), 248px);
-    --art-top: clamp(72px, 10svh, 112px);
-    padding-top: calc(var(--art) + var(--art-top) + 32px);
-    background:
-      radial-gradient(ellipse at 16% 8%, var(--surface), transparent 42%),
-      linear-gradient(150deg, var(--canvas), var(--sky) 44%, var(--canvas) 82%);
+    --art: clamp(260px, 46svh, 380px);
+    --art-top: clamp(56px, 8svh, 88px);
+    padding-top: clamp(160px, 25svh, 232px);
+    background: var(--depth-backdrop);
+  }
+  .welcome::after {
+    background: var(--depth-welcome-mobile-pools);
   }
   .welcome:before {
-    inset: var(--art-top) 0 auto;
-    height: calc(var(--art) + 28px);
+    inset: var(--art-top) 16px auto;
+    height: var(--art);
+    max-height: none;
+    margin: 0;
     background:
-      url("/headset-mobile.png") center top / auto var(--art) no-repeat,
-      radial-gradient(
-        ellipse 72px 8px at center calc(100% - 12px),
-        var(--shade),
-        transparent
-      );
+      url("/headset-hero.png") center top / contain no-repeat;
   }
   .welcome .mast {
     inset: 16px var(--gutter) auto;
