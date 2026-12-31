@@ -2,7 +2,7 @@
 
 A full-stack support ticket app where users submit issues, **Google Gemini** analyzes them in the background (priority, notes, and required skills), and tickets get assigned to a matching moderator.
 
-- **Live App:** https://techsupport-ai.vercel.app
+- **Live App:** https://techsupportai.vercel.app
 - **Backend API:** https://ai-ticket-assistant-backend-y3ze.onrender.com
 
 ## Screenshots
