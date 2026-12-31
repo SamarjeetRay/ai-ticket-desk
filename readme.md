@@ -1,4 +1,4 @@
-# TechSupport AI
+# TechSupport.ai
 
 A full-stack support ticket app where users submit issues, **Google Gemini** analyzes them in the background (priority, notes, and required skills), and tickets get assigned to a matching moderator.
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Link,
   Navigate,
@@ -8,85 +8,56 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
-import { LogOut, Users, Sun, Moon } from "lucide-react";
+import { Inbox, LogOut, Plus, Users } from "lucide-react";
 import { currentSession, saveSession } from "./lib/client";
 import Access from "./pages/Access";
 import Desk from "./pages/Desk";
 import Details from "./pages/Details";
 import People from "./pages/People";
+import NewTicket from "./components/NewTicket";
 
-function Appearance() {
-  const [theme, setTheme] = useState(document.documentElement.dataset.theme);
-  const next = theme === "dark" ? "light" : "dark";
-  const label = "Switch to " + next + " mode";
-
-  useEffect(() => {
-    const system = matchMedia("(prefers-color-scheme: dark)");
-    function followSystem() {
-      if (!localStorage.getItem("desk-theme")) {
-        setTheme(system.matches ? "dark" : "light");
-      }
-    }
-    system.addEventListener("change", followSystem);
-    return () => system.removeEventListener("change", followSystem);
-  }, []);
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
-
-  function toggle() {
-    localStorage.setItem("desk-theme", next);
-    setTheme(next);
-  }
-  return (
-    <button
-      className="appearance"
-      aria-label={label}
-      title={label}
-      onClick={toggle}
-    >
-      {theme === "dark" ? <Sun /> : <Moon />}
-    </button>
-  );
-}
-
-function Header({ user, logout }) {
+function Header({ user, logout, compose }) {
   return (
     <header className="mast">
-      <nav aria-label="Main" className="wrap">
+      <nav aria-label="Main">
         <Link className="brand" to="/">
-          <span className="mark" aria-hidden="true" />
-          TechSupport AI
+          <img className="mark" src="/headset.png" alt="" />
+          <span>
+            TechSupport<span className="suffix">.ai</span>
+          </span>
         </Link>
-        <Appearance />
-        {user ? (
+        {user && (
           <>
+            <button className="primary create" onClick={compose}>
+              <Plus />
+              New ticket
+            </button>
+            <NavLink className="quiet home" to="/" end>
+              <Inbox />
+              {user.role === "user" ? "My tickets" : "All tickets"}
+            </NavLink>
             {user.role === "admin" && (
               <NavLink className="quiet" to="/admin">
                 <Users />
                 Admin
               </NavLink>
             )}
-            {user.email && (
-              <span className="identity" title={user.email}>
-                <b aria-hidden="true">{user.email[0].toUpperCase()}</b>
-                <span>{user.email}</span>
-              </span>
-            )}
-            <button className="quiet" onClick={logout}>
-              <LogOut />
-              Log out
-            </button>
-          </>
-        ) : (
-          <>
-            <NavLink className="quiet" to="/login">
-              Sign in
-            </NavLink>
-            <NavLink className="quiet" to="/signup">
-              Sign up
-            </NavLink>
+            <div className="account">
+              {user.email && (
+                <span className="identity" title={user.email}>
+                  <b aria-hidden="true">{user.email[0].toUpperCase()}</b>
+                  <span>{user.email}</span>
+                </span>
+              )}
+              <button
+                className="logout"
+                aria-label="Log out"
+                title="Log out"
+                onClick={logout}
+              >
+                <LogOut />
+              </button>
+            </div>
           </>
         )}
       </nav>
@@ -96,6 +67,8 @@ function Header({ user, logout }) {
 
 export default function App() {
   const [user, setUser] = useState(currentSession);
+  const [revision, setRevision] = useState(0);
+  const dialog = useRef(null);
   const navigate = useNavigate();
   const { pathname } = useLocation();
   useEffect(() => {
@@ -106,24 +79,47 @@ export default function App() {
       "/admin": "Manage users",
       "/": "Tickets",
     }[pathname];
-    document.title = (title || "Ticket details") + " · TechSupport AI";
+    document.title = (title || "Ticket details") + " · TechSupport.ai";
   }, [pathname]);
-
   function changeSession(session) {
     saveSession(session);
     setUser(currentSession());
     navigate(session ? "/" : "/login", { replace: true });
   }
+  function compose() {
+    dialog.current.showModal();
+  }
+  function created() {
+    dialog.current.close();
+    setRevision((n) => n + 1);
+    navigate("/");
+    window.scrollTo(0, 0);
+  }
   return (
-    <>
-      <Header user={user} logout={() => changeSession(null)} />
-      <main className="wrap">
+    <div className={user ? "workspace" : "welcome"}>
+      <Header
+        user={user}
+        logout={() => changeSession(null)}
+        compose={compose}
+      />
+      <main>
         <Routes>
           {user ? (
             <>
-              <Route path="/" element={<Desk />} />
+              <Route
+                path="/"
+                element={
+                  <Desk
+                    key={revision}
+                    personal={user.role === "user"}
+                    compose={compose}
+                  />
+                }
+              />
               <Route path="/tickets/:id" element={<Details />} />
-              <Route path="/admin" element={<People />} />
+              {user.role === "admin" && (
+                <Route path="/admin" element={<People />} />
+              )}
             </>
           ) : (
             <>
@@ -145,6 +141,7 @@ export default function App() {
           />
         </Routes>
       </main>
-    </>
+      {user && <NewTicket dialog={dialog} onCreated={created} />}
+    </div>
   );
 }

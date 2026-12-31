@@ -3,14 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <script>
-      // Set the palette before first paint, including on a direct ticket link.
-      document.documentElement.dataset.theme =
-        localStorage.getItem("desk-theme") ||
-        (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-    </script>
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <title>TechSupport AI</title>
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32" />
+    <title>TechSupport.ai</title>
   </head>
   <body>
     <div id="root"></div>

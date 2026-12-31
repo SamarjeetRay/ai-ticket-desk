@@ -29,7 +29,7 @@ export default function Details() {
                   <section className="notes">
                     <h2>
                       <NotebookText />
-                      Triage notes
+                      AI triage notes
                     </h2>
                     <p>{ticket.helpfulNotes}</p>
                   </section>
