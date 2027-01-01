@@ -894,29 +894,14 @@ dd + dt {
     margin: 0;
     background-position: center top;
   }
+  .sign-in input::placeholder {
+    opacity: 0.74;
+  }
   .welcome .mast {
     inset: 16px var(--gutter) auto;
   }
   .welcome .brand {
     font-size: 1.1875rem;
-  }
-  /* Scale the desktop blur with the smaller headset on phones. */
-  .sign-in {
-    --liquid-blur: blur(clamp(4px, min(1.3vw, 0.6svh), 6px)) var(--liquid-finish);
-  }
-  .sign-in > p {
-    position: relative;
-    isolation: isolate;
-    font-weight: 550;
-    color: var(--ink);
-  }
-  .sign-in > p::before {
-    content: "";
-    position: absolute;
-    inset: -10px -14px;
-    z-index: -1;
-    background: linear-gradient(transparent, var(--subtitle-wash) 24% 76%, transparent);
-    mask-image: linear-gradient(90deg, transparent, black 5% 95%, transparent);
   }
   .welcome main {
     position: relative;
