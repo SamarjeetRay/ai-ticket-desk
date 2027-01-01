@@ -108,7 +108,9 @@ export default function People() {
                       <h2>{person.email}</h2>
                       <p>Skills: {person.skills?.join(", ") || "None"}</p>
                     </div>
-                    <span className="role">{person.role}</span>
+                    <span className="role" data-role={person.role}>
+                      {person.role}
+                    </span>
                     {draft?.id !== person._id && (
                       <button
                         id={"edit-" + person._id}

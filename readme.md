@@ -1,169 +1,169 @@
-# TechSupportAI
+# TechSupport.ai
 
-A full-stack support ticket app where users submit issues, **Google Gemini** analyzes them in the background (priority, troubleshooting notes, and required skills), and **Inngest** automatically assigns each ticket to a matching moderator.
+TechSupport.ai routes technical support tickets to moderators based on their skills. Users describe the problem in their own words. Gemini suggests a priority, troubleshooting steps and relevant skills while the user gets back to work.
 
-- **Live App:** https://techsupportai.vercel.app
-- **Backend API:** https://ai-ticket-assistant-backend-y3ze.onrender.com
+[Open the live app](https://techsupportai.vercel.app) · [Product tour](#product-tour) · [Run locally](#run-locally) · [API reference](#api-reference)
 
-## Screenshots
+![Support queue showing eight issues, their status, priority and creation time](./screenshots/tickets-list.jpg)
 
-### Sign In
-![Sign In](./screenshots/sign-in.png)
+## Product tour
 
-### Create Ticket Modal
-![Create Ticket Modal](./screenshots/tickets-dashboard.png)
+### What happens when a VPN drops after sleep?
 
-### All Tickets (AI-Triaged Priorities)
-![Tickets List](./screenshots/tickets-list.png)
+A user reports that their Mac stays connected to Wi-Fi after waking up, but the VPN disconnects. They describe the symptoms and submit the ticket without choosing a priority or finding a specialist.
 
-### Ticket Details & AI Triage Notes
-![Ticket Details](./screenshots/ticket-details.png)
+| Sign in | Report the issue |
+| --- | --- |
+| [![Sign-in form with email and password fields](./screenshots/sign-in.jpg)](./screenshots/sign-in.jpg) | [![New ticket form with the VPN symptoms filled in](./screenshots/new-ticket.jpg)](./screenshots/new-ticket.jpg) |
 
-## What It Does
+In this example, the ticket gets **high priority** and goes to **Maya**, a moderator with VPN and macOS experience. The notes suggest comparing the wake time with the VPN logs to check whether the session expired during sleep.
 
-Instead of making the user wait for an AI response when submitting a ticket, the Express backend saves the ticket immediately with status `TODO` and emits a `ticket/created` event. Inngest processes the Gemini API call and moderator assignment asynchronously with retries and model fallback.
+![VPN ticket showing the original report, troubleshooting notes, priority, assigned moderator and related skills](./screenshots/ticket-details.jpg)
 
-### Features
+### Who can see what?
 
-- **Authentication:** Sign up and sign in with JWT and `bcrypt` password hashing. Duplicate email signups return `409 Conflict` with a clear message.
-- **Role-based access:**
-  - **User:** submits tickets and views only their own tickets (`My tickets`).
-  - **Moderator:** views all tickets (`All tickets`) and AI triage details.
-  - **Admin:** views all tickets and manages user roles and skills at `/admin`.
-- **AI triage in the background:** Calls the Google Gemini REST API to generate `summary`, `priority` (`low`, `medium`, `high`), `helpfulNotes`, and `relatedSkills`.
-- **Resilient fallback & retries:** Tries multiple Gemini models automatically on `404`, `429`, `5xx`, timeout, empty, or malformed JSON responses, and throws if every model fails so Inngest retries the step instead of leaving tickets stuck in `TODO`.
-- **Skill-based routing:** Matches extracted `relatedSkills` (case-insensitive) against moderators' skill lists, falling back to an admin if no moderator matches.
-- **Responsive UI:** Works across desktop, tablet, and mobile viewports (with a compact header account badge on narrow screens, Liquid Glass panels driven by centralized CSS variables in `src/theme.css`, and opaque fallbacks for `prefers-reduced-transparency` and `prefers-contrast: more`).
+| Role | Ticket access | Team access |
+| --- | --- | --- |
+| User | Submit and track personal requests in **My tickets** | None |
+| Moderator | Submit tickets and review the full queue in **All tickets** | None |
+| Admin | Same ticket access as a moderator | Search accounts by email, change roles and edit skills |
 
-## How It Works
+<details>
+<summary><strong>Admin view</strong> · Manage users and routing skills</summary>
+
+The skills saved here determine which moderators qualify for future assignments.
+
+![Manage users showing admin, moderator and user badges alongside skills and edit controls](./screenshots/manage-users.jpg)
+
+</details>
+
+### On mobile
+
+| Sign in | My tickets | Ticket details |
+| :---: | :---: | :---: |
+| ![Mobile sign-in page](./screenshots/mobile-sign-in.jpg) | ![A user’s three requests with priorities](./screenshots/mobile-tickets.jpg) | ![Mobile view of the VPN ticket and notes](./screenshots/mobile-details.jpg) |
+
+*Screenshots show the local app with fictional accounts, sample tickets and illustrative triage notes. Live results vary.*
+
+## How triage works
+
+The React client sends the title and description to Express. The API saves the ticket in MongoDB and waits for Inngest to accept the event. The user can leave the page while the background job runs.
 
 ```mermaid
-flowchart LR
-  U[User] -->|POST /api/tickets| API[Express API]
-  API -->|Save TODO| DB[(MongoDB)]
-  API -->|ticket/created| ING[Inngest]
-  ING -->|gemini-triage| AI[Gemini REST API]
-  AI -->|JSON + fallback/retries| ING
-  ING -->|Update IN_PROGRESS + notes| DB
-  ING -->|Match moderator skills| DB
+sequenceDiagram
+    participant U as React
+    participant A as Express
+    participant D as MongoDB
+    participant W as Inngest
+    participant G as Gemini
+    U->>A: Submit ticket
+    A->>D: Save as TODO
+    A->>W: Send ticket/created
+    W-->>A: Event accepted
+    A-->>U: 201 Created
+    W->>G: Analyze title and description
+    G-->>W: Priority, notes and skills
+    W->>D: Save triage and set IN_PROGRESS
+    W->>D: Find a moderator and save assignedTo
 ```
 
-1. A user submits a ticket from the frontend (`POST /api/tickets`).
-2. The backend saves it in MongoDB with status `TODO` and sends a `ticket/created` event to Inngest.
-3. Inngest runs `on-ticket-created` (concurrency limit `1`, `retries: 2`).
-4. `gemini-triage` calls the Gemini REST API to produce structured JSON (`summary`, `priority`, `helpfulNotes`, `relatedSkills`).
-5. `ai-processing` normalizes priority/skills and updates the ticket to `IN_PROGRESS` in MongoDB.
-6. `assign-moderator` looks up a moderator with matching skills (or falls back to an admin) and sets `assignedTo`.
+- **Routing.** The worker selects the first moderator whose skills match any suggested skill, ignoring case. If there’s no match, it looks for an admin. Without either, the ticket stays unassigned.
+- **Recovery.** The [Gemini client](./ai-ticket-assistant/utils/ai.js) tries fallback models on timeouts, rate limits, selected HTTP errors and invalid JSON. The [Inngest function](./ai-ticket-assistant/inngest/functions/on-ticket-create.js) allows two retries and processes one ticket at a time.
+- **Status.** `IN_PROGRESS` means the worker saved the triage result. Assignment runs in a separate step. Refresh the ticket to see the latest result.
 
-## Project Structure
+## Run locally
 
-```text
-.
-├── ai-ticket-assistant/         # Backend (Node.js, Express 5, Mongoose, Inngest)
-│   ├── controllers/             # auth & ticket handlers
-│   ├── inngest/                 # Inngest client and background functions
-│   │   └── functions/           # on-signup.js, on-ticket-create.js
-│   ├── middlewares/             # JWT auth middleware
-│   ├── models/                  # User & Ticket Mongoose schemas
-│   ├── routes/                  # /api/auth and /api/tickets routes
-│   ├── utils/                   # ai.js (Gemini REST client with fallbacks)
-│   ├── .env.sample
-│   └── index.js
-├── ai-ticket-frontend/          # Frontend (React 19, Vite, React Router)
-│   ├── public/                  # favicon & headset hero artwork
-│   ├── src/
-│   │   ├── components/          # NewTicket, SubmitForm, TicketMeta, ReadState
-│   │   ├── lib/                 # client.js (API & session helpers)
-│   │   ├── pages/               # Access, Desk, Details, People (/admin)
-│   │   ├── App.jsx
-│   │   ├── desk.css
-│   │   └── theme.css            # Palette, Liquid Glass & depth CSS variables
-│   ├── .env.example
-│   └── vercel.json              # SPA rewrite rule for client-side routes
-└── screenshots/                 # README previews (1280×800)
-```
+Use Node.js 22 or 24, npm, a running MongoDB instance and a Gemini API key. The commands below use PowerShell.
 
-## Tech Stack
+### 1. Install both packages
 
-- **Frontend:** React 19, Vite 6, React Router 7, CSS custom properties, Lucide icons, Inter (`@fontsource-variable/inter`)
-- **Backend:** Node.js, Express 5, Mongoose 8, JWT, `bcrypt`, CORS
-- **Database:** MongoDB Atlas
-- **AI:** Google Gemini REST API (`gemini-3.5-flash-lite` default with fallback models)
-- **Background Jobs:** Inngest Cloud (`on-ticket-created`, `on-user-signup`)
-- **Hosting:** Vercel (frontend) & Render (backend API)
-
-## API Routes
-
-| Method & Path | Access | Description |
-| :--- | :--- | :--- |
-| `POST /api/auth/signup` | Public | Create a new user account (`role` defaults to `user`; `409` on duplicate email) |
-| `POST /api/auth/login` | Public | Sign in and receive a JWT + user object |
-| `POST /api/auth/logout` | Authenticated | Verify token and sign out |
-| `GET /api/auth/users` | Admin only | List all users (password omitted) |
-| `POST /api/auth/update-user` | Admin only | Update a user's role and skills |
-| `POST /api/tickets` | Authenticated | Create a ticket and enqueue `ticket/created` |
-| `GET /api/tickets` | Authenticated | Return own tickets (`user`) or all tickets (`moderator`/`admin`) |
-| `GET /api/tickets/:id` | Authenticated | Return details of a single ticket |
-| `POST /api/inngest` | Inngest webhook | Serve Inngest background functions |
-
-## Environment Variables
-
-### Backend (`ai-ticket-assistant/.env`)
-
-Copy `ai-ticket-assistant/.env.sample` to `ai-ticket-assistant/.env`:
-
-| Variable | Purpose |
-| :--- | :--- |
-| `MONGO_URI` | MongoDB connection string (`mongodb://127.0.0.1:27017/techsupport-ai` for local) |
-| `JWT_SECRET` | Secret used to sign and verify JWT tokens |
-| `GEMINI_API_KEY` | Google Gemini API key |
-| `GEMINI_MODEL` | Optional preferred model (defaults to `gemini-3.5-flash-lite`) |
-| `APP_URL` | Backend base URL (e.g. `http://localhost:3000`) |
-
-### Frontend (`ai-ticket-frontend/.env`)
-
-Copy `ai-ticket-frontend/.env.example` to `ai-ticket-frontend/.env`:
-
-| Variable | Purpose |
-| :--- | :--- |
-| `VITE_SERVER_URL` | Backend API base URL including `/api` (e.g. `http://localhost:3000/api`) |
-
-## Run Locally
-
-```bash
+```powershell
 git clone https://github.com/SamarjeetRay/techsupport-ai.git
 cd techsupport-ai
-
-# Backend dependencies
-cd ai-ticket-assistant
-npm install
-
-# Frontend dependencies
-cd ../ai-ticket-frontend
-npm install
+npm ci --prefix ai-ticket-assistant
+npm ci --prefix ai-ticket-frontend
 ```
 
-Configure the `.env` files above, then start each service in its own terminal:
+### 2. Configure the environment
 
-```bash
-# Terminal 1 — Backend API (http://localhost:3000)
-cd ai-ticket-assistant && npm run dev
+Create `ai-ticket-assistant/.env` using the [backend sample](./ai-ticket-assistant/.env.sample). For a local database and local Inngest server, use these values and replace both placeholders.
 
-# Terminal 2 — Inngest Dev Server (http://localhost:8288)
-cd ai-ticket-assistant && npm run inngest-dev
-
-# Terminal 3 — Frontend (http://localhost:5173)
-cd ai-ticket-frontend && npm run dev
+```dotenv
+MONGO_URI=mongodb://127.0.0.1:27017/techsupport_ai
+JWT_SECRET=replace_with_a_random_secret
+GEMINI_API_KEY=replace_with_your_key
+INNGEST_DEV=1
+PORT=3000
 ```
 
-## Deployment Notes
+Generate a fresh signing secret with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Set `GEMINI_MODEL` only if you want to override the preferred model.
 
-- **Frontend (Vercel):** Root directory set to `ai-ticket-frontend`, `VITE_SERVER_URL` set to the Render backend `/api` URL, and SPA fallback handled by `ai-ticket-frontend/vercel.json`.
-- **Backend (Render):** Root directory set to `ai-ticket-assistant` with `MONGO_URI`, `JWT_SECRET`, `GEMINI_API_KEY`, and Inngest keys configured in the service environment.
-- **First admin account:** Signups always default to `role: "user"`. After creating your account, change its `role` field to `"admin"` in MongoDB Atlas (`users` collection), then sign in to manage moderators and skills at `/admin`.
+Create `ai-ticket-frontend/.env` from the [frontend example](./ai-ticket-frontend/.env.example).
 
-## Planned Improvements
+```dotenv
+VITE_SERVER_URL=http://localhost:3000/api
+```
 
-- Allow moderators to update ticket status (`RESOLVED`, `CLOSED`) and post replies
-- Filter and search tickets by status, priority, or assigned moderator
-- Email notifications when a ticket is assigned
+Keep credentials in the backend. Vite exposes `VITE_` variables to the browser. Ticket titles and descriptions go to Gemini, so use fictional issues for testing.
+
+### 3. Start three terminals
+
+Run each command from the repository root in its own terminal.
+
+| Service | Command | Check |
+| --- | --- | --- |
+| Express API | `npm run dev --prefix ai-ticket-assistant` | [Health check](http://localhost:3000/health) returns `OK` |
+| Inngest | `npm run inngest-dev --prefix ai-ticket-assistant -- -u http://localhost:3000/api/inngest` | [Dev dashboard](http://localhost:8288) shows the registered functions |
+| React | `npm run dev --prefix ai-ticket-frontend` | [Open the app](http://localhost:5173) |
+
+### 4. Create a local support team
+
+Every signup starts as a user. Register separate accounts for an admin, a moderator and a requester. To promote the first admin, run this in `mongosh` against your **local** database, replacing the email with the account you registered.
+
+```javascript
+use techsupport_ai
+db.users.updateOne(
+  { email: "admin@example.test" },
+  { $set: { role: "admin" } }
+)
+```
+
+Sign out and back in to refresh the role in the token. Open **Admin → Edit user**, choose **Moderator**, enter skills such as `Networking, VPN, macOS` and save.
+
+## Verify the workflow
+
+1. Sign in as the requester, open **New ticket** and describe the VPN issue from the tour.
+2. Find the request in **My tickets**. Check the `ticket/created` run in Inngest, then refresh the ticket to see the priority, notes and assignee.
+3. Sign in as a moderator and check **All tickets**. Sign in as the admin to verify the role and skill settings.
+4. Try signing up with the same email again. The API should return `409 Conflict` and the form should explain that the account already exists.
+
+If a ticket stays in `TODO`, check the Inngest run and the Gemini API key. If it has notes but no assignee, inspect the `assign-moderator` step and the available roles.
+
+Run the frontend checks with `npm run lint --prefix ai-ticket-frontend` and `npm run build --prefix ai-ticket-frontend`.
+
+## API reference
+
+Protected requests use `Authorization: Bearer <token>`. The [authentication middleware](./ai-ticket-assistant/middlewares/auth.js) verifies the JWT. The controllers enforce access to [tickets](./ai-ticket-assistant/controllers/ticket.js) and [accounts](./ai-ticket-assistant/controllers/user.js).
+
+| Method | Route | Access | Purpose |
+| --- | --- | --- | --- |
+| GET | `/health` | Public | Check that Express is responding |
+| POST | `/api/auth/signup` | Public | Register an email and password |
+| POST | `/api/auth/login` | Public | Return a token and user profile |
+| POST | `/api/auth/logout` | Signed in | Verify the token and acknowledge logout |
+| GET | `/api/tickets` | Signed in | List tickets visible to the current role |
+| POST | `/api/tickets` | Signed in | Save a title and description and request triage |
+| GET | `/api/tickets/:id` | Owner, moderator or admin | Read a ticket and its triage results |
+| GET | `/api/auth/users` | Admin | List accounts without password hashes |
+| POST | `/api/auth/update-user` | Admin | Update a role and skills by email |
+
+## Project map
+
+| Layer | Code | Deployment |
+| --- | --- | --- |
+| Web | [React 19, Vite and React Router](./ai-ticket-frontend/src/App.jsx) · [Glass and color tokens](./ai-ticket-frontend/src/theme.css) | Vercel, root `ai-ticket-frontend` |
+| API | [Node.js and Express 5](./ai-ticket-assistant/index.js) · JWT and bcrypt | Render, root `ai-ticket-assistant` |
+| Storage | [Mongoose models](./ai-ticket-assistant/models/) | MongoDB Atlas |
+| Background jobs | [Inngest functions](./ai-ticket-assistant/inngest/functions/) · Gemini REST API | Inngest Cloud via `/api/inngest` |
+
+For deployment, set `VITE_SERVER_URL` to the public API origin followed by `/api`. Configure MongoDB, JWT, Gemini and the Inngest event and signing keys on the server. Omit `INNGEST_DEV` in production and sync the deployed `/api/inngest` endpoint with Inngest.

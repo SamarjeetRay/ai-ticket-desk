@@ -14,7 +14,7 @@ export default function Access({ signup, onSuccess }) {
     onSuccess(data);
   }
   return (
-    <section className="access">
+    <section className={signup ? "access" : "access sign-in"}>
       <h1>{title}</h1>
       <p>Create and track your support tickets.</p>
       <SubmitForm
