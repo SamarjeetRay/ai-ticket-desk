@@ -51,6 +51,9 @@ body::before {
   pointer-events: none;
   z-index: 0;
 }
+body:has(.workspace)::before {
+  filter: var(--workspace-headset-blur);
+}
 #root {
   position: relative;
   z-index: 1;
@@ -562,7 +565,6 @@ li + li {
 .person p {
   margin-top: 4px;
   font-size: 0.9375rem;
-  color: var(--reading-ink);
 }
 .status,
 .priority,
@@ -667,7 +669,6 @@ dialog .section-heading button {
   max-width: 66ch;
   margin-top: 12px;
   line-height: 1.7;
-  color: var(--reading-ink);
 }
 .notes {
   margin-top: 32px;

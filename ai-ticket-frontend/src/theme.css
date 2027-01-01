@@ -74,7 +74,7 @@
     radial-gradient(56% 36% at 50% 92%, rgba(34, 176, 212, 0.2) 0%, transparent 68%);
   --liquid-auth-ink: #162238;
   --liquid-auth-link: #003b8c;
-  --reading-ink: #000;
+  --workspace-headset-blur: blur(4px);
   --shade: rgba(35, 74, 131, 0.1);
   --halo: rgba(0, 102, 213, 0.16);
   --field-shadow: rgba(26, 61, 104, 0.04);
